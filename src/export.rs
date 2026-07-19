@@ -39,7 +39,7 @@ pub fn render_to_wav(
         let frames = chunk_size.min(total_frames - chunk_start);
 
         // Phase 1: snapshot transport
-        let (playing, beat, metro_enabled, midi_events) = {
+        let (_playing, beat, metro_enabled, midi_events) = {
             let mut t = engine.transport().lock();
             let evs = t.drain_midi();
             (t.playing(), t.beat(), t.metronome_enabled(), evs)

@@ -2,7 +2,6 @@
 // Currently supports LV2. CLAP/VST3 slots ready when hosts are implemented.
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// A discovered plugin entry in the registry.
