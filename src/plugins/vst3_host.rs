@@ -22,8 +22,8 @@ impl Vst3Instance {
         let plugin = simple::load_plugin(path)?;
         let info = plugin.info();
 
-        let name = info.name().to_string();
-        let vendor = info.vendor().to_string();
+        let name = info.name.clone().to_string();
+        let vendor = info.vendor.clone().to_string();
 
         // Assume stereo I/O — query capabilities later
         let buffers = AudioBuffers::new(2, 2, block_size, sample_rate);
@@ -75,8 +75,9 @@ impl Vst3Instance {
     }
 
     /// Mute all audio outputs.
+    #[allow(dead_code)]
     pub fn reset(&mut self) {
         self.buffers.clear();
-        let _ = self.plugin.reset();
+        self.buffers.clear();
     }
 }

@@ -149,7 +149,10 @@ impl Engine {
             let mut last_beat: u64 = 0;
             let mut edge_data = vec![0.0f32; 256];
             let mut metro_out = vec![0.0f32; 256];
-
+            // Pre-allocated collections — reused every cycle to avoid allocations
+            let mut auto_vals_buf: Vec<(automation::ParameterId, f32)> = Vec::with_capacity(32);
+            let mut lfo_vals_buf: Vec<f32> = Vec::with_capacity(8);
+            let mut mod_vals_buf: Vec<(automation::ParameterId, f32)> = Vec::with_capacity(32);
             while running.load(Ordering::SeqCst) {
                 // ── Phase 1: snapshot transport + drain MIDI ──
                 let (playing, beat, metro_enabled, beat_fraction, tempo, midi_events) = {
@@ -225,22 +228,25 @@ impl Engine {
                     drop(t);
 
                     let auto = automation.lock();
-                    let auto_vals: Vec<_> = auto.evaluate(time).into_iter().collect();
+                    auto_vals_buf.clear();
+                    auto_vals_buf.extend(auto.evaluate(time));
                     drop(auto);
 
                     let mut lfos_lock = lfos.lock();
                     for lfo in lfos_lock.iter_mut() { lfo.pre_process(beat_fraction, tempo, buffer_size); }
                     let mut lfo_buf = [0.0f32; 256];
                     for lfo in lfos_lock.iter_mut() { lfo.process(&[], &mut [&mut lfo_buf[..buffer_size]], buffer_size); }
-                    let lfo_vals: Vec<_> = lfos_lock.iter().map(|l| l.value()).collect();
+                    lfo_vals_buf.clear();
+                    lfo_vals_buf.extend(lfos_lock.iter().map(|l| l.value()));
                     drop(lfos_lock);
 
                     let mm = mod_matrix.lock();
-                    let mod_vals: Vec<_> = mm.evaluate(&lfo_vals).into_iter().collect();
+                    mod_vals_buf.clear();
+                    mod_vals_buf.extend(mm.evaluate(&lfo_vals_buf));
                     drop(mm);
 
                     let mut m = mixer.lock();
-                    for (param, val) in &auto_vals {
+                    for (param, val) in &auto_vals_buf {
                         match param {
                             automation::ParameterId::TrackGain(t) => m.set_gain(*t, val * 2.0),
                             automation::ParameterId::TrackPan(t) => m.set_pan(*t, val * 2.0 - 1.0),
@@ -248,7 +254,7 @@ impl Engine {
                             _ => {}
                         }
                     }
-                    for (param, mod_val) in &mod_vals {
+                    for (param, mod_val) in &mod_vals_buf {
                         match param {
                             automation::ParameterId::TrackGain(t) => {
                                 let g = m.gain(*t); m.set_gain(*t, (g + mod_val).clamp(0.0, 2.0));
@@ -262,7 +268,7 @@ impl Engine {
                     drop(m);
 
                     // Filter modulation requires graph lock
-                    for (param, mod_val) in &mod_vals {
+                    for (param, mod_val) in &mod_vals_buf {
                         match param {
                             automation::ParameterId::FilterCutoff => {
                                 let mut g = graph.lock();
