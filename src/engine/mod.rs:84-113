@@ -1,0 +1,40 @@
+    pub fn start(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        let host = cpal::default_host();
+        let device = host.output_devices()?
+            .find(|d| d.name().map(|n| n.contains("Port1") || n.contains("sof")).unwrap_or(false))
+            .or_else(|| host.default_output_device())
+            .ok_or("no output device")?;
+        println!("Audio device: {}", device.name().unwrap_or_default());
+
+        let supported = device.default_output_config()?;
+        let config: cpal::StreamConfig = supported.config();
+        let sr = config.sample_rate as f32;
+        let channels = config.channels as usize;
+        println!("Audio: {} Hz, {} ch, buffer {:?}", sr as u32, channels, config.buffer_size);
+
+        let transport = self.transport.clone();
+        let mixer = self.mixer.clone();
+        let graph = self.graph.take().expect("graph already consumed");
+        let sequencer = self.sequencer.clone();
+        let midi_ring = self.midi_ring.arc();
+
+        let stream = device.build_output_stream(
+            &config,
+            move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                let frames = data.len() / channels;
+                for f in 0..frames {
+                    let tone = ((f as f32 * 440.0 / sr).fract() * std::f32::consts::TAU).sin() * 0.15;
+                    for ch in 0..channels {
+                        data[f * channels + ch] = tone;
+                    }
+                }
+            },
+            |err| eprintln!("audio error: {err}"),
+            None,
+        )?;
+
+        stream.play()?;
+        self.stream = Some(stream);
+        println!("Engine: started");
+        Ok(())
+    }

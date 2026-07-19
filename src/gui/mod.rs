@@ -1,0 +1,17 @@
+#[cfg(feature = "gui")]
+pub mod app;
+#[cfg(feature = "gui")]
+pub mod arrange;
+#[cfg(feature = "gui")]
+pub mod common;
+pub mod layout;
+#[cfg(feature = "gui")]
+pub mod piano_roll;
+#[cfg(feature = "gui")]
+pub mod rack;
+#[cfg(feature = "gui")]
+pub mod theme;
+#[cfg(feature = "gui")]
+pub mod tracks;
+#[cfg(feature = "gui")]
+pub mod transport;
